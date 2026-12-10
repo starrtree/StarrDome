@@ -14,3 +14,6 @@ Movement eases in and out, thumbsticks have a small center dead zone, and tap ro
 
 ### Portal dioramas and depth pass
 The three game gateways have distinct animated Canvas2D worlds, nearby glow and no external renderer. StarrSeed pickups have a short, non-flashing particle response. The Frontier borrows the StarrTree Motherboard’s V018 contour treatment and V021 layered depth; motion is static or suppressed when reduced motion is requested.
+
+### First Realm sound
+Tap the music-note button in either realm to enable sound. The preference stays on this browser, and each page visit waits for a click before playing. The on-device effects in `dist/audio/` are original StarrDome MP3s: four soft footfalls, a control tick, an opening chime, a portal sweep, a StarrSeed pickup chord, and a longer Starlink/growth chord. Files are served alongside the game; no external sound provider, audio tracking, microphone, or account access. Turn the same toggle off to stop playback.

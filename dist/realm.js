@@ -1,4 +1,5 @@
 import { mountFrontier } from './frontier.js';
+import { bindSoundButton, wakeSound, playSound, makeFootsteps } from './sound.js';
 const $=s=>document.querySelector(s), c=$('#world'), g=c.getContext('2d'), D=$('#panel'), bgMotion=matchMedia('(prefers-reduced-motion: reduce)'), options=['Sol','Tide','Nova','Grove'], hues=[[38,'#ffc875'],[198,'#82dafe'],[272,'#d3a4ff'],[152,'#80e7b3']], key='starrdome-realm-v1';
 const places=[
  {id:'cronuts',name:'Cronuts',x:-.66,z:.27,h:318,icon:'donut',desc:'Hop into the dream world of Max Starr’s CRONUTS.',url:'https://starrtree.github.io/Cronuts/'},
@@ -16,6 +17,8 @@ function update(){
  document.documentElement.style.setProperty('--tone',hues[data.avatar][1]);
 }
 update();
+bindSoundButton($('#soundToggle'));
+const footsteps=makeFootsteps(.20);
 const frontier=mountFrontier({tone:()=>hues[data.avatar][1],avatar:()=>options[data.avatar],back:()=>c.focus({preventScroll:true})});
 let W=0,H=0,sX,sY,y0,U,player={x:-.18,z:.86},goal=null,joy=[0,0],held=new Set(),active=false,near=null,facing=1,last=0,walk=0,msgT,idAt=null,actName='';
 const clamp=(n,l,r)=>Math.max(l,Math.min(r,n));
@@ -132,15 +135,16 @@ function make(title,kicker,body){
 }
 function openPlace(p){
  if(!p)return;
+ playSound(p.id==='home'?'door':'portal');
  if(p.id==='home'){
-  if(data.seeds.length===3&&!data.lit){data.lit=true;save();announce('Starlink lit! Your dome is connected.')}
+  if(data.seeds.length===3&&!data.lit){data.lit=true;save();playSound('grow');announce('Starlink lit! Your dome is connected.')}
   make('Home Dome','YOUR REALM','<p>'+(data.lit?'Your StarrSeeds lit three Starlinks. The gold trails point back to the game portals.':'Bring back the three StarrSeeds to grow your Starlinks.')+'</p><div class="tokens">'+seeds.filter(s=>data.seeds.includes(s.id)).map(s=>'<span class="token">✦ '+places[s.p].name+' Seed</span>').join('')+'</div><p>Portal visits: '+data.visits.length+' / 3. Seeds are earned in this realm, not synced from the games.</p>');return;
  }
  make(p.name,'GAME PORTAL','<p>'+p.desc+'</p><a class="primary" id="openPortal" target="_blank" rel="noopener noreferrer" href="'+p.url+'">Play '+p.name+'</a><p>Opens in a new tab. Come back here to keep exploring.</p>');
- $('#openPortal').addEventListener('click',()=>{if(!data.visits.includes(p.id)){data.visits.push(p.id);save()}});
+ $('#openPortal').addEventListener('click',()=>{playSound('door');if(!data.visits.includes(p.id)){data.visits.push(p.id);save()}});
 }
-$('#map').onclick=()=>{make('Realm Atlas','FIND YOUR WAY','<p>Pick a landmark to walk there.</p><div class="tiles">'+places.map(p=>'<button data-place="'+p.id+'">'+p.name+'<small>'+(p.id==='home'?'Your Starlinks':data.visits.includes(p.id)?'Portal visited':'Game portal')+'</small></button>').join('')+'</div>');D.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>{const p=places.find(q=>q.id===b.dataset.place);D.close();goal={x:p.x,z:p.z+.09};idAt=p.id})};
-$('#avatar').onclick=()=>{make('Choose your StarrVis','STARFORM','<p>Same little explorer. Four colors to make it yours.</p><div class="tiles">'+options.map((n,i)=>'<button data-tone="'+i+'" aria-pressed="'+(data.avatar===i)+'"><span style="color:'+hues[i][1]+'">✦</span> '+n+'</button>').join('')+'</div>');D.querySelectorAll('[data-tone]').forEach(b=>b.onclick=()=>{data.avatar=Number(b.dataset.tone);save();D.querySelectorAll('[data-tone]').forEach(q=>q.setAttribute('aria-pressed',String(q===b)));setPortrait(performance.now()+800);D.close();announce(options[data.avatar]+' selected')})};
+$('#map').onclick=()=>{playSound('menu');make('Realm Atlas','FIND YOUR WAY','<p>Pick a landmark to walk there.</p><div class="tiles">'+places.map(p=>'<button data-place="'+p.id+'">'+p.name+'<small>'+(p.id==='home'?'Your Starlinks':data.visits.includes(p.id)?'Portal visited':'Game portal')+'</small></button>').join('')+'</div>');D.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>{const p=places.find(q=>q.id===b.dataset.place);D.close();goal={x:p.x,z:p.z+.09};idAt=p.id})};
+$('#avatar').onclick=()=>{playSound('menu');make('Choose your StarrVis','STARFORM','<p>Same little explorer. Four colors to make it yours.</p><div class="tiles">'+options.map((n,i)=>'<button data-tone="'+i+'" aria-pressed="'+(data.avatar===i)+'"><span style="color:'+hues[i][1]+'">✦</span> '+n+'</button>').join('')+'</div>');D.querySelectorAll('[data-tone]').forEach(b=>b.onclick=()=>{data.avatar=Number(b.dataset.tone);save();D.querySelectorAll('[data-tone]').forEach(q=>q.setAttribute('aria-pressed',String(q===b)));setPortrait(performance.now()+800);D.close();announce(options[data.avatar]+' selected')})};
 $('#close').onclick=()=>D.close();D.addEventListener('close',()=>c.focus({preventScroll:true}));
 $('#action').onclick=()=>openPlace(near);
 const movement=['arrowleft','arrowright','arrowup','arrowdown','a','s','w','d'];
@@ -161,7 +165,7 @@ function loader(t,showFace){
  if(showFace){const pts=[[28,49],[62,47],[80,20],[98,47],[133,49],[109,76],[80,102],[51,76],[28,49]];
  sg.beginPath();pts.forEach(([x,y],i)=>sg[i?'lineTo':'moveTo'](x,y));sg.strokeStyle='#a6edff';sg.lineWidth=1.5;sg.stroke();pts.forEach(([x,y])=>star(sg,x,y,5,'#b9f7ff',8));star(sg,67,60,4,'#c6f8ff');star(sg,94,60,4,'#c6f8ff');sg.beginPath();sg.arc(80,65,12,0,Math.PI);sg.stroke();star(sg,80,77,4,'#c6f8ff')}
 }
-$('#enter').onclick=()=>{if(introTime!==null)return;introTime=performance.now();$('#enter').disabled=true;$('#enter').textContent='Finding your Starform…'};
+$('#enter').onclick=()=>{if(introTime!==null)return;wakeSound();introTime=performance.now();$('#enter').disabled=true;$('#enter').textContent='Finding your Starform…'};
 function step(ms){
  const t=ms/1000, dt=Math.min(.04,(ms-last)/1000);last=ms;
  if(!active){const elapsed=introTime===null?0:ms-introTime;loader(t,elapsed>390||!!(bgMotion.matches&&introTime!==null));if(introTime!==null&&elapsed>(bgMotion.matches?80:1030)){$('#intro').hidden=true;active=true;c.focus({preventScroll:true})}}
@@ -173,11 +177,12 @@ function step(ms){
   }
   const den=Math.max(1,Math.hypot(dx,dz)),blend=1-Math.exp(-dt*(dx||dz?14:23));
   motion.x+=(dx/den*.81-motion.x)*blend;motion.z+=(dz/den*.67-motion.z)*blend;
-  const sx=motion.x*dt,sz=motion.z*dt;
+  const sx=motion.x*dt,sz=motion.z*dt,px=player.x,pz=player.z;
   player.x=clamp(player.x+(goal&&sx*(goal.x-player.x)>0&&Math.abs(sx)>Math.abs(goal.x-player.x)?goal.x-player.x:sx),-.91,.91);
   player.z=clamp(player.z+(goal&&sz*(goal.z-player.z)>0&&Math.abs(sz)>Math.abs(goal.z-player.z)?goal.z-player.z:sz),.09,.94);
+  if(!D.open)footsteps(Math.hypot(player.x-px,player.z-pz),ms,.79);
   walk=Math.hypot(motion.x,motion.z)>.06;if(Math.abs(motion.x)>.05)facing=motion.x<0?-1:1;
-  for(const s of seeds)if(!data.seeds.includes(s.id)&&dist(player,s)<.098){data.seeds.push(s.id);emitSeed(s);save();announce(places[s.p].name+' Seed found!')}
+  for(const s of seeds)if(!data.seeds.includes(s.id)&&dist(player,s)<.098){data.seeds.push(s.id);playSound('seed');emitSeed(s);save();announce(places[s.p].name+' Seed found!')}
   near=places.filter(p=>dist(player,p)<.174).sort((a,b)=>dist(player,a)-dist(player,b))[0]||null;
  }
  const name=near?(near.id==='home'?(data.seeds.length===3&&!data.lit?'Light your dome':'Home Dome'):'Enter '+near.name):'';

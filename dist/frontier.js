@@ -1,3 +1,4 @@
+import { bindSoundButton, playSound, makeFootsteps } from './sound.js';
 /* Seeded visual geography and local playtest ledger. No score or ownership claims leave the device. */
 const SQ=Math.sqrt(3), R=5, CELL=270, K='starrdome-frontier-v1';
 const types=[['Mosswild',153],['Mistvale',187],['Petal Reach',314],['Amberfield',44],['Moon Heath',255],['Bluefen',211]];
@@ -25,8 +26,9 @@ const lands=['Mound','Pond','Grove','Clear'];
 const limit=(n,min,max)=>Math.max(min,Math.min(max,n));
 export function mountFrontier({tone,avatar,back}){
  const e=document.createElement('section');e.className='front';e.hidden=true;e.setAttribute('aria-label','StarrDome Outer Realm');
- e.innerHTML=`<canvas id="frontWorld" tabindex="0" aria-label="Outer Realm, use WASD, arrows, or tap to explore"></canvas><header><div class="wordmark"><span class="mark">✦</span><div><strong>Outer Realm</strong><small>STARRDOME FRONTIER</small></div></div><div class="head-actions"><output id="frontBalance" aria-label="Available frontier StarrSeeds">0 ✦</output><button id="frontMapOpen">World map</button><button id="plazaReturn" class="land-return">Plaza</button></div></header><div class="district"><small id="landStatus"></small><h2 id="landName"></h2><p id="landHint"></p></div><div class="target" id="landTarget"></div><div class="notice" id="frontToast" aria-live="polite"></div><div class="joystick" id="frontStick" aria-hidden="true"><b>✦</b></div><div class="front-operations"><button id="landAction"></button></div><div class="foot" id="frontFoot">Tap to walk · WASD / arrows · E to inspect</div><dialog id="atlasDialog" aria-labelledby="frontTitle"><div class="sheet"><button id="frontClose" aria-label="Close">×</button><div id="frontSheet"></div></div></dialog>`;
+ e.innerHTML=`<canvas id="frontWorld" tabindex="0" aria-label="Outer Realm, use WASD, arrows, or tap to explore"></canvas><header><div class="wordmark"><span class="mark">✦</span><div><strong>Outer Realm</strong><small>STARRDOME FRONTIER</small></div></div><div class="head-actions"><button id="frontSound" class="sound-toggle" type="button" aria-label="Enable game sound" aria-pressed="false" title="Enable game sound">♪</button><output id="frontBalance" aria-label="Available frontier StarrSeeds">0 ✦</output><button id="frontMapOpen">World map</button><button id="plazaReturn" class="land-return">Plaza</button></div></header><div class="district"><small id="landStatus"></small><h2 id="landName"></h2><p id="landHint"></p></div><div class="target" id="landTarget"></div><div class="notice" id="frontToast" aria-live="polite"></div><div class="joystick" id="frontStick" aria-hidden="true"><b>✦</b></div><div class="front-operations"><button id="landAction"></button></div><div class="foot" id="frontFoot">Tap to walk · WASD / arrows · E to inspect</div><dialog id="atlasDialog" aria-labelledby="frontTitle"><div class="sheet"><button id="frontClose" aria-label="Close">×</button><div id="frontSheet"></div></div></dialog>`;
  document.querySelector('.realm').append(e);const $=s=>e.querySelector(s),c=$('#frontWorld'),g=c.getContext('2d'),dialog=$('#atlasDialog'),act=$('#landAction'),m=matchMedia('(prefers-reduced-motion: reduce)');
+ bindSoundButton($('#frontSound'));const footsteps=makeFootsteps(43);
  const held=new Set(), pos={x:0,y:135}, cam={x:0,y:135};
  let save={found:[],plots:{}};try{const raw=JSON.parse(localStorage.getItem(K));if(raw){save.found=Array.isArray(raw.found)?[...new Set(raw.found.filter(k=>k!=='Plaza'&&grid.has(k)))]:[];for(const p of items){const a=raw.plots?.[p.id];if(p!==hub&&a&&Array.isArray(a.edits))save.plots[p.id]={edits:a.edits.filter(d=>d&&lands.slice(0,3).includes(d.t)&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&plotAt(d.x,d.y)===p).slice(0,14)}}}}catch{}
  let active=false,goal=null,way=null,brush=null,v=[0,0],pointer=null,last=0,w=0,h=0,scale=1,previous=null,toastTimer,walk=0,edgeTick=0;
@@ -45,21 +47,21 @@ export function mountFrontier({tone,avatar,back}){
  const target=way?desc(way)+' · '+Math.round(Math.hypot(pos.x-way.x,pos.y-way.y))+' m':'';if($('#landTarget').textContent!==target)$('#landTarget').textContent=target;
  }
  function go(x,y){if(plotAt(x,y)){goal=[x,y];return}tell('You’ve reached the edge of the realm.')}
- function show(k,title,html){momentum=[0,0];held.clear();v=[0,0];goal=null;$('#frontStick b').style.transform='';$('#frontSheet').innerHTML='<small class="frontLabel">'+k+'</small><h2 id="frontTitle">'+title+'</h2>'+html;if(!dialog.open)dialog.showModal();$('#frontClose').focus()}
+ function show(k,title,html){playSound('menu');momentum=[0,0];held.clear();v=[0,0];goal=null;$('#frontStick b').style.transform='';$('#frontSheet').innerHTML='<small class="frontLabel">'+k+'</small><h2 id="frontTitle">'+title+'</h2>'+html;if(!dialog.open)dialog.showModal();$('#frontClose').focus()}
  function close(){dialog.close()}
  function resetBrush(){brush=null;sync(true)}
  function inspect(){const p=plotAt(pos.x,pos.y);if(!p||p===hub){leave();return}if(brush){resetBrush();return}
   if(save.plots[p.id]){show('TERRAFORM',desc(p),'<p>Pick a tool, then tap your domain to use it. You can place up to 14 features here.</p><div class="edit-options">'+lands.map((s,i)=>'<button data-tool="'+s+'">'+['⛰','◉','♣','×'][i]+' '+s+'</button>').join('')+'</div>');e.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{brush=b.dataset.tool;close();sync(true)});return}
   show('UNCLAIMED DOMAIN',desc(p),'<p>Claim this land for <strong>'+p.cost+' StarrSeeds</strong>. You have '+balance()+'. Explore and walk through hovering seeds to earn more.</p>'+ (balance()>=p.cost?'<button id="claim" class="primary">Claim this domain</button>':'<p class="maproute">You need '+(p.cost-balance())+' more. Each territory has one frontier seed.</p>'));
-  const b=$('#claim');if(b)b.onclick=()=>{if(balance()<p.cost||save.plots[p.id])return;save.plots[p.id]={edits:[]};put();close();tell('Domain claimed. Make it yours!')};
+  const b=$('#claim');if(b)b.onclick=()=>{if(balance()<p.cost||save.plots[p.id])return;save.plots[p.id]={edits:[]};put();playSound('grow');close();tell('Domain claimed. Make it yours!')};
  }
  function map(){show('STARRDOME ATLAS','The whole realm','<p>90 claimable domains. Pick one to see its cost or set a walking route.</p><div class="frontMap" aria-label="Frontier domains"></div><p class="frontLegend">● You &nbsp; ✦ Seed available &nbsp; ◆ Your domain</p><div class="mapDetail"></div>');const box=$('.frontMap');let chosen=plotAt(pos.x,pos.y)??hub;
   function details(){const p=chosen;$('.mapDetail').innerHTML='<p><strong>'+desc(p)+'</strong><br>'+(p===hub?'Arcade portals':save.plots[p.id]?'Claimed':p.cost+' StarrSeeds to claim')+'</p><button id="routeNow">Walk here</button>';$('#routeNow').onclick=()=>{way=p;close();go(p.x,p.y);sync(true)};box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===p.id)))}
   const here=chosen;for(const p of items){const b=document.createElement('button');b.type='button';b.dataset.id=p.id;b.title=desc(p);b.setAttribute('aria-label',desc(p));b.style.left=(50+p.x/(SQ*CELL*5)*42)+'%';b.style.top=(50+p.y/(CELL*7.5)*41)+'%';b.style.setProperty('--swatch',p===hub?'#ac794a':css(p.hue));b.textContent=p===here?'●':p===hub?'⌂':save.plots[p.id]?'◆':save.found.includes(p.id)?'':'✦';if(p===here)b.classList.add('here');if(save.plots[p.id])b.classList.add('owned');b.onclick=()=>{chosen=p;details()};box.append(b)}details();
  }
  $('#frontMapOpen').onclick=map;$('#frontClose').onclick=close;dialog.addEventListener('close',()=>c.focus({preventScroll:true}));act.onclick=inspect;$('#plazaReturn').onclick=leave;
- const gate=document.querySelector('#frontGate');gate.onclick=()=>{if(active)return;active=true;e.hidden=false;for(const el of document.querySelector('.realm').children)if(el!==e&&el instanceof HTMLElement)el.inert=true;cam.x=pos.x;cam.y=pos.y;size();sync(true);c.focus({preventScroll:true});requestAnimationFrame(tick)};
- function leave(){momentum=[0,0];active=false;last=0;held.clear();v=[0,0];goal=null;way=null;brush=null;e.hidden=true;for(const el of document.querySelector('.realm').children)if(el!==e&&el instanceof HTMLElement)el.inert=false;back()}
+ const gate=document.querySelector('#frontGate');gate.onclick=()=>{if(active)return;playSound('portal');active=true;e.hidden=false;for(const el of document.querySelector('.realm').children)if(el!==e&&el instanceof HTMLElement)el.inert=true;cam.x=pos.x;cam.y=pos.y;size();sync(true);c.focus({preventScroll:true});requestAnimationFrame(tick)};
+ function leave(){playSound('door');momentum=[0,0];active=false;last=0;held.clear();v=[0,0];goal=null;way=null;brush=null;e.hidden=true;for(const el of document.querySelector('.realm').children)if(el!==e&&el instanceof HTMLElement)el.inert=false;back()}
  addEventListener('resize',()=>{if(active)size()});
  const keys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
  addEventListener('keydown',ev=>{if(!active||dialog.open||ev.ctrlKey||ev.metaKey||ev.altKey||ev.target.closest('button,a'))return;const k=ev.key.toLowerCase();if(keys.includes(k)){ev.preventDefault();held.add(k);goal=null;way=null}if(k==='e'&&!ev.repeat){ev.preventDefault();inspect()}if(k==='m'&&!ev.repeat){ev.preventDefault();map()}});
@@ -67,7 +69,7 @@ export function mountFrontier({tone,avatar,back}){
  c.addEventListener('pointerdown',ev=>{if(!active||dialog.open)return;c.focus({preventScroll:true});const [x,y]=inverse(ev.offsetX,ev.offsetY);if(brush){const p=plotAt(x,y),cur=plotAt(pos.x,pos.y),d=p&&save.plots[p.id];if(!d||cur!==p){tell('Shape land inside the domain you’re standing in.');return}
   if(brush==='Clear'){const i=d.edits.findIndex(a=>Math.hypot(a.x-x,a.y-y)<76);if(i>=0){d.edits.splice(i,1);put()}else tell('Tap closer to a feature.');return}
   if(d.edits.length>=14){tell('This domain has 14 features. Clear one to make room.');return}
-  d.edits.push({t:brush,x,y});put();tell(brush+' placed');return}way=null;const p=plotAt(x,y);if(p&&p!==hub&&!save.found.includes(p.id)&&Math.hypot(x-p.star[0],y-p.star[1])<72){go(...p.star);return}go(x,y)});
+  d.edits.push({t:brush,x,y});put();playSound('grow',{gain:.62});tell(brush+' placed');return}way=null;const p=plotAt(x,y);if(p&&p!==hub&&!save.found.includes(p.id)&&Math.hypot(x-p.star[0],y-p.star[1])<72){go(...p.star);return}go(x,y)});
  const stick=$('#frontStick');const drag=ev=>{const r=stick.getBoundingClientRect(),x=ev.clientX-r.left-r.width/2,y=ev.clientY-r.top-r.height/2,l=Math.hypot(x,y),f=l>6?Math.min(1,(l-6)/26)/l:0;v=[x*f,y*f];stick.firstElementChild.style.transform='translate('+v[0]*22+'px,'+v[1]*22+'px)';goal=null;way=null};
  stick.onpointerdown=ev=>{pointer=ev.pointerId;stick.setPointerCapture(pointer);drag(ev)};stick.onpointermove=ev=>{if(pointer===ev.pointerId)drag(ev)};stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{pointer=null;v=[0,0];stick.firstElementChild.style.transform=''};
  function geom(points,fill,stroke,width){g.beginPath();points.forEach(([x,y],i)=>g[i?'lineTo':'moveTo'](x,y));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}}
@@ -129,10 +131,11 @@ export function mountFrontier({tone,avatar,back}){
   if(goal){const gx=goal[0]-pos.x,gy=goal[1]-pos.y,d=Math.hypot(gx,gy);if(d<6){pos.x=goal[0];pos.y=goal[1];goal=null;way=null;dx=dy=0;momentum=[0,0]}else{const f=limit(d/36,.26,1);dx=gx/d*f;dy=gy/d*f}}
   const speed=170, den=Math.max(1,Math.hypot(dx,dy)),blend=1-Math.exp(-dt*(dx||dy?10:18));
   momentum[0]+=(dx/den*speed-momentum[0])*blend;momentum[1]+=(dy/den*speed-momentum[1])*blend;
-  const tx=pos.x+momentum[0]*dt,ty=pos.y+momentum[1]*dt;
+  const px=pos.x,py=pos.y,tx=pos.x+momentum[0]*dt,ty=pos.y+momentum[1]*dt;
   if(plotAt(tx,ty)){pos.x=tx;pos.y=ty;walk=Math.hypot(...momentum)>12?1:0}
   else{if(plotAt(tx,pos.y)){pos.x=tx;momentum[1]=0;walk=1}else if(plotAt(pos.x,ty)){pos.y=ty;momentum[0]=0;walk=1}else{momentum=[0,0];if((dx||dy)&&ms-edgeTick>4500){edgeTick=ms;tell('The edge of StarrDome. Turn back to explore.')}}}
-  const p=plotAt(pos.x,pos.y);if(p&&p!==hub&&!save.found.includes(p.id)&&Math.hypot(pos.x-p.star[0],pos.y-p.star[1])<42){save.found.push(p.id);put();tell('+1 frontier StarrSeed')}
+  footsteps(Math.hypot(pos.x-px,pos.y-py),ms,.86);
+  const p=plotAt(pos.x,pos.y);if(p&&p!==hub&&!save.found.includes(p.id)&&Math.hypot(pos.x-p.star[0],pos.y-p.star[1])<42){save.found.push(p.id);put();playSound('seed');tell('+1 frontier StarrSeed')}
   const f=m.matches?1:Math.min(1,dt*6);cam.x+=(pos.x-cam.x)*f;cam.y+=(pos.y-cam.y)*f;sync();
  }draw(m.matches?0:ms/1000);requestAnimationFrame(tick)}
  return {get active(){return active}};
